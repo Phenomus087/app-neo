@@ -713,6 +713,11 @@ let rT=0; window.addEventListener('resize', ()=>{ clearTimeout(rT); rT=setTimeou
 /* ---------------- start ---------------- */
 applyMode();
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost') && !/claude|anthropic/.test(location.hostname)){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const hadController = !!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(hadController && !reloaded && current!=='settings'){ reloaded=true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg=>{
+    reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') reg.update().catch(()=>{}); });
+  }).catch(()=>{});
 }
 })();
