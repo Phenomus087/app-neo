@@ -1,0 +1,43 @@
+<section id="home" class="screen">
+  <div class="bar">
+    <h1 id="homeTitle">Trajet calme</h1>
+    <button class="hold lock" id="lockHome" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+  </div>
+  <div class="grid" id="homeGrid"></div>
+</section>
+
+<section id="talk" class="screen" hidden>
+  <div class="bar">
+    <button class="hold home-btn" aria-label="Retour au menu">🏠</button>
+    <button class="hold lock" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+  </div>
+  <div class="grid" id="talkGrid"></div>
+</section>
+
+<section id="game" class="screen" hidden>
+  <canvas id="cv"></canvas>
+  <button class="hold home-btn floating" aria-label="Retour au menu">🏠</button>
+  <button class="hold lock floating" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+</section>
+
+<section id="settings" class="screen" hidden>
+  <div class="bar">
+    <h1>Réglages parent</h1>
+    <button class="btn primary" id="closeSettings">Fermer</button>
+  </div>
+  <div class="scroll"><div class="set" id="setBody"></div></div>
+</section>
+
+<div id="big" hidden><div class="pic"></div><div class="lbl"></div></div>
+
+<div class="dlg" id="lockDlg" hidden>
+  <div class="card">
+    <h2>Espace parent</h2>
+    <p>Répondez pour ouvrir les réglages.</p>
+    <div class="q" id="lockQ"></div>
+    <div class="ans" id="lockA"></div>
+    <div class="err" id="lockErr"></div>
+    <div class="pad" id="lockPad"></div>
+    <button class="btn" id="lockCancel">Annuler</button>
+  </div>
+</div>
