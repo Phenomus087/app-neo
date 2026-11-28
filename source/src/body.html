@@ -1,29 +1,29 @@
 <section id="home" class="screen">
   <div class="bar">
-    <h1 id="homeTitle">Trajet calme</h1>
-    <button class="hold lock" id="lockHome" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+    <h1 id="homeTitle">Rustige rit</h1>
+    <button class="hold lock" id="lockHome" aria-label="Instellingen ouders: 3 seconden indrukken">🔒</button>
   </div>
   <div class="grid" id="homeGrid"></div>
 </section>
 
 <section id="talk" class="screen" hidden>
   <div class="bar">
-    <button class="hold home-btn" aria-label="Retour au menu">🏠</button>
-    <button class="hold lock" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+    <button class="hold home-btn" aria-label="Terug naar het menu">🏠</button>
+    <button class="hold lock" aria-label="Instellingen ouders: 3 seconden indrukken">🔒</button>
   </div>
   <div class="grid" id="talkGrid"></div>
 </section>
 
 <section id="game" class="screen" hidden>
   <canvas id="cv"></canvas>
-  <button class="hold home-btn floating" aria-label="Retour au menu">🏠</button>
-  <button class="hold lock floating" aria-label="Réglages parent : appuyer 3 secondes">🔒</button>
+  <button class="hold home-btn floating" aria-label="Terug naar het menu">🏠</button>
+  <button class="hold lock floating" aria-label="Instellingen ouders: 3 seconden indrukken">🔒</button>
 </section>
 
 <section id="settings" class="screen" hidden>
   <div class="bar">
-    <h1>Réglages parent</h1>
-    <button class="btn primary" id="closeSettings">Fermer</button>
+    <h1 id="setTitle">Instellingen ouders</h1>
+    <button class="btn primary" id="closeSettings">Sluiten</button>
   </div>
   <div class="scroll"><div class="set" id="setBody"></div></div>
 </section>
@@ -32,12 +32,12 @@
 
 <div class="dlg" id="lockDlg" hidden>
   <div class="card">
-    <h2>Espace parent</h2>
-    <p>Répondez pour ouvrir les réglages.</p>
+    <h2 id="lockT">Voor ouders</h2>
+    <p id="lockP">Los de som op om de instellingen te openen.</p>
     <div class="q" id="lockQ"></div>
     <div class="ans" id="lockA"></div>
     <div class="err" id="lockErr"></div>
     <div class="pad" id="lockPad"></div>
-    <button class="btn" id="lockCancel">Annuler</button>
+    <button class="btn" id="lockCancel">Annuleren</button>
   </div>
 </div>

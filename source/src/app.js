@@ -2,7 +2,7 @@
 'use strict';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
-const KEY = 'trajet-calme-v1';
+const KEY = 'rustige-rit-v2';
 
 /* ---------------- pictograms ---------------- */
 const C = {need:'var(--t-need)', social:'var(--t-social)', stop:'var(--t-stop)', feel:'var(--t-feel)', act:'var(--t-act)', place:'var(--t-place)', food:'var(--t-food)'};
@@ -54,7 +54,7 @@ const DEFAULTS = {
   visible:['boire','manger','calin','stop'],
   order: PICTOS.map(p=>p.id),
   custom: [],
-  lang:'fr', rate:0.85, voice:true, bigView:true,
+  lang:'nl', ui:'nl', rate:0.85, voice:true, bigView:true,
   sound:true, volume:0.7,
   games:{lumieres:true, ballons:true, calme:true, vent:true, encastrer:true, talk:true},
   single:'', homeHold:true, puzzleLevel:1, wake:false
@@ -79,7 +79,7 @@ function save(){
   catch(e){ return false; }
 }
 function pictoById(id){ return PICTOS.find(p=>p.id===id) || S.custom.find(p=>p.id===id); }
-function label(p){ return S.lang==='nl' ? p.nl : S.lang==='both' ? p.fr + ' · ' + p.nl : p.fr; }
+function label(p){ return S.lang==='fr' ? p.fr : S.lang==='both' ? p.nl + ' · ' + p.fr : p.nl; }
 function color(p){ return C[p.c] || p.c || 'var(--panel-2)'; }
 
 /* ---------------- audio ---------------- */
@@ -134,7 +134,7 @@ function speak(p){
   if(!S.voice || !('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
-    const langs = S.lang==='both' ? ['fr','nl'] : [S.lang];
+    const langs = S.lang==='both' ? ['nl','fr'] : [S.lang];
     langs.forEach(l=>{
       const u = new SpeechSynthesisUtterance(l==='fr' ? p.fr : p.nl);
       const v = pickVoice(l);
@@ -193,7 +193,7 @@ function renderTalk(){
   const ids = S.order.filter(id=>S.visible.includes(id) && pictoById(id));
   const g = $('#talkGrid');
   g.innerHTML = ids.length ? ids.map(id=>tileHTML(pictoById(id))).join('')
-    : `<div style="grid-column:1/-1;display:grid;place-items:center;color:var(--muted);text-align:center">Aucun picto choisi.<br>Ouvrez les réglages (🔒, 3 secondes).</div>`;
+    : `<div style="grid-column:1/-1;display:grid;place-items:center;color:var(--muted);text-align:center">${T('Aucun picto choisi.<br>Ouvrez les réglages (🔒, 3 secondes).','Geen pictogrammen gekozen.<br>Open de instellingen (🔒, 3 seconden).')}</div>`;
   layoutGrid(g, Math.max(1,ids.length));
 }
 function applyMode(){
@@ -261,6 +261,7 @@ function openLock(){
   lockAnswer=a+b; typed='';
   $('#lockQ').textContent = `${a} + ${b} = ?`;
   $('#lockA').textContent=''; $('#lockErr').textContent='';
+  $('#lockT').textContent=T('Espace parent','Voor ouders'); $('#lockP').textContent=T('Répondez pour ouvrir les réglages.','Los de som op om de instellingen te openen.'); $('#lockCancel').textContent=T('Annuler','Annuleren');
   $('#lockDlg').hidden=false;
 }
 $('#lockPad').innerHTML = [1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>`<button data-k="${k}" class="${k==='OK'?'go':''}">${k}</button>`).join('');
@@ -269,7 +270,7 @@ $('#lockPad').addEventListener('click', e=>{
   if(k==='⌫') typed=typed.slice(0,-1);
   else if(k==='OK'){
     if(Number(typed)===lockAnswer){ $('#lockDlg').hidden=true; openSettings(); return; }
-    $('#lockErr').textContent='Ce n’est pas la bonne réponse.'; typed='';
+    $('#lockErr').textContent=T('Ce n’est pas la bonne réponse.','Dat is niet het juiste antwoord.'); typed='';
   } else if(typed.length<3) typed+=k;
   $('#lockA').textContent=typed;
 });
@@ -281,87 +282,100 @@ function openSettings(){ returnTo=current; if(current==='game') stopGame(); rend
 $('#closeSettings').addEventListener('click', ()=>{ save(); applyMode(); wakeLock(); });
 
 function opt(v, cur, txt){ return `<option value="${v}" ${String(v)===String(cur)?'selected':''}>${txt}</option>`; }
+function T(fr, nl){ return S.ui==='fr' ? fr : nl; }
 function renderSettings(){
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const items = S.order.map(pictoById).filter(Boolean);
-  const singleOpts = [opt('',S.single,'Non, montrer le menu'), opt('talk',S.single,'Seulement : Parler')]
-    .concat(GAMES.map(g=>opt(g.id,S.single,'Seulement : '+g.fr))).join('');
+  const only = T('Seulement : ','Alleen: ');
+  const singleOpts = [opt('',S.single,T('Non, montrer le menu','Nee, het menu tonen')), opt('talk',S.single,only+label(TALK))]
+    .concat(GAMES.map(g=>opt(g.id,S.single,only+label(g)))).join('');
+  $('#setTitle').textContent = T('Réglages parent','Instellingen ouders');
+  $('#closeSettings').textContent = T('Fermer','Sluiten');
   $('#setBody').innerHTML = `
-  ${standalone ? '' : `<div class="sec"><h2>Installer l’app sur l’iPhone</h2>
-    <p>Pour qu’elle marche sans internet : dans <b>Safari</b>, touchez le bouton <span class="tag">Partager</span> (le carré avec la flèche), puis <span class="tag">Sur l’écran d’accueil</span>, puis <span class="tag">Ajouter</span>. Ouvrez ensuite l’app depuis sa nouvelle icône.</p></div>`}
+  <div class="sec"><div class="row"><label for="sUi">Langue des réglages / Taal van de instellingen</label><select id="sUi">${opt('nl',S.ui,'Nederlands')}${opt('fr',S.ui,'Français')}</select></div></div>
 
-  <div class="sec"><h2>Pictos de communication <span class="count">${S.visible.length} affichés</span></h2>
-    <p class="note">Cochez ceux à montrer. Commencez avec peu de pictos (2 à 4), comme au CAR, puis ajoutez-en petit à petit. Les flèches changent l’ordre.</p>
+  ${standalone ? '' : `<div class="sec"><h2>${T('Installer l’app sur l’iPhone','De app op de iPhone zetten')}</h2>
+    <p>${T(`Pour qu’elle marche sans internet : dans <b>Safari</b>, touchez <span class="tag">Partager</span> (le carré avec la flèche), puis <span class="tag">Sur l’écran d’accueil</span>, puis <span class="tag">Ajouter</span>. Ouvrez ensuite l’app depuis sa nouvelle icône.`,
+    `Zodat ze zonder internet werkt: tik in <b>Safari</b> op <span class="tag">Deel</span> (het vierkant met de pijl), dan <span class="tag">Zet op beginscherm</span>, dan <span class="tag">Voeg toe</span>. Open de app daarna via het nieuwe icoon.`)}</p></div>`}
+
+  <div class="sec"><h2>${T('Pictos de communication','Pictogrammen')} <span class="count">${S.visible.length} ${T('affichés','zichtbaar')}</span></h2>
+    <p class="note">${T('Cochez ceux à montrer. Commencez avec peu de pictos (2 à 4), comme au CAR, puis ajoutez-en petit à petit. Les flèches changent l’ordre.','Vink aan welke getoond worden. Begin met weinig pictogrammen (2 tot 4), zoals in het CAR, en voeg er stap voor stap bij. De pijlen veranderen de volgorde.')}</p>
     <div class="plist" id="plist">${items.map((p,i)=>`
       <div class="pitem" data-id="${p.id}">
-        <input type="checkbox" id="v_${p.id}" ${S.visible.includes(p.id)?'checked':''} aria-label="Afficher ${esc(p.fr)}">
+        <input type="checkbox" id="v_${p.id}" ${S.visible.includes(p.id)?'checked':''} aria-label="${esc(p.nl)}">
         <span class="e" style="--c:${color(p)}">${p.img?`<img alt="" src="${p.img}">`:p.e}</span>
-        <label class="n" for="v_${p.id}">${esc(p.fr)}<small>${esc(p.nl)}</small></label>
-        <button class="btn small" data-act="up" aria-label="Monter" ${i===0?'disabled':''}>↑</button>
-        <button class="btn small" data-act="down" aria-label="Descendre" ${i===items.length-1?'disabled':''}>↓</button>
-        ${p.img?`<button class="btn small del" data-act="del" aria-label="Supprimer">✕</button>`:''}
+        <label class="n" for="v_${p.id}">${esc(S.ui==='fr'?p.fr:p.nl)}<small>${esc(S.ui==='fr'?p.nl:p.fr)}</small></label>
+        <button class="btn small" data-act="up" aria-label="↑" ${i===0?'disabled':''}>↑</button>
+        <button class="btn small" data-act="down" aria-label="↓" ${i===items.length-1?'disabled':''}>↓</button>
+        ${p.img?`<button class="btn small del" data-act="del" aria-label="${T('Supprimer','Verwijderen')}">✕</button>`:''}
       </div>`).join('')}</div>
   </div>
 
-  <div class="sec"><h2>Ajouter un picto avec une photo</h2>
-    <p class="note">Neo savait choisir entre des photos. Une photo de sa gourde, de sa compote ou de maman marche souvent mieux qu’un dessin.</p>
+  <div class="sec"><h2>${T('Ajouter un picto avec une photo','Een pictogram met een foto toevoegen')}</h2>
+    <p class="note">${T('Neo savait choisir entre des photos. Une photo de sa gourde, de sa compote ou de maman marche souvent mieux qu’un dessin.','Neo kon kiezen tussen foto’s. Een foto van zijn drinkbus, zijn appelmoes of mama werkt vaak beter dan een tekening.')}</p>
     <div class="row"><input type="file" id="ph" accept="image/*"></div>
-    <div class="row"><label for="phFr">Mot en français</label><input type="text" id="phFr" placeholder="ex. Ma gourde"></div>
-    <div class="row"><label for="phNl">Mot en néerlandais</label><input type="text" id="phNl" placeholder="bv. Mijn drinkbus"></div>
-    <div class="row"><label for="phC">Couleur</label><select id="phC">
-      ${opt('need','','Orange (besoins)')}${opt('food','','Jaune (nourriture)')}${opt('social','','Rose (personnes)')}${opt('feel','','Bleu (émotions)')}${opt('act','','Vert (actions)')}${opt('place','','Violet (lieux)')}${opt('stop','','Rouge (stop)')}</select></div>
-    <div class="row"><button class="btn primary" id="phAdd">Ajouter ce picto</button><span id="phMsg" class="note"></span></div>
+    <div class="row"><label for="phNl">${T('Mot en néerlandais','Woord in het Nederlands')}</label><input type="text" id="phNl" placeholder="bv. Mijn drinkbus"></div>
+    <div class="row"><label for="phFr">${T('Mot en français (facultatif)','Woord in het Frans (niet verplicht)')}</label><input type="text" id="phFr" placeholder="ex. Ma gourde"></div>
+    <div class="row"><label for="phC">${T('Couleur','Kleur')}</label><select id="phC">
+      ${opt('need','',T('Orange (besoins)','Oranje (behoeften)'))}${opt('food','',T('Jaune (nourriture)','Geel (eten)'))}${opt('social','',T('Rose (personnes)','Roze (personen)'))}${opt('feel','',T('Bleu (émotions)','Blauw (gevoelens)'))}${opt('act','',T('Vert (actions)','Groen (acties)'))}${opt('place','',T('Violet (lieux)','Paars (plaatsen)'))}${opt('stop','',T('Rouge (stop)','Rood (stop)'))}</select></div>
+    <div class="row"><button class="btn primary" id="phAdd">${T('Ajouter ce picto','Pictogram toevoegen')}</button><span id="phMsg" class="note"></span></div>
   </div>
 
-  <div class="sec"><h2>Voix</h2>
-    <div class="row"><label for="sVoice">Dire le mot à voix haute</label><input type="checkbox" id="sVoice" ${S.voice?'checked':''}></div>
-    <div class="row"><label for="sLang">Langue</label><select id="sLang">${opt('fr',S.lang,'Français')}${opt('nl',S.lang,'Néerlandais')}${opt('both',S.lang,'Les deux (français puis néerlandais)')}</select></div>
-    <div class="row"><label for="sRate">Vitesse</label><input type="range" id="sRate" min="0.5" max="1.2" step="0.05" value="${S.rate}"></div>
-    <div class="row"><label for="sBig">Montrer le picto en grand après un appui</label><input type="checkbox" id="sBig" ${S.bigView?'checked':''}></div>
-    <div class="row"><button class="btn" id="sTest">Essayer la voix</button></div>
+  <div class="sec"><h2>${T('Voix et textes pour Neo','Stem en teksten voor Neo')}</h2>
+    <div class="row"><label for="sLang">${T('Langue des pictos et de la voix','Taal van de pictogrammen en de stem')}</label><select id="sLang">${opt('nl',S.lang,'Nederlands')}${opt('fr',S.lang,'Français')}${opt('both',S.lang,T('Les deux (néerlandais puis français)','Beide (Nederlands, dan Frans)'))}</select></div>
+    <div class="row"><label for="sVoice">${T('Dire le mot à voix haute','Het woord hardop zeggen')}</label><input type="checkbox" id="sVoice" ${S.voice?'checked':''}></div>
+    <div class="row"><label for="sRate">${T('Vitesse','Snelheid')}</label><input type="range" id="sRate" min="0.5" max="1.2" step="0.05" value="${S.rate}"></div>
+    <div class="row"><label for="sBig">${T('Montrer le picto en grand après un appui','Het pictogram groot tonen na een tik')}</label><input type="checkbox" id="sBig" ${S.bigView?'checked':''}></div>
+    <div class="row"><button class="btn" id="sTest">${T('Essayer la voix','Stem testen')}</button></div>
   </div>
 
-  <div class="sec"><h2>Sons des jeux</h2>
-    <div class="row"><label for="sSound">Sons doux</label><input type="checkbox" id="sSound" ${S.sound?'checked':''}></div>
-    <div class="row"><label for="sVol">Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="${S.volume}"></div>
-    <p class="note">Si on n’entend rien : vérifiez le petit bouton « silencieux » sur le côté de l’iPhone et le volume.</p>
+  <div class="sec"><h2>${T('Sons des jeux','Geluiden van de spelletjes')}</h2>
+    <div class="row"><label for="sSound">${T('Sons doux','Zachte geluiden')}</label><input type="checkbox" id="sSound" ${S.sound?'checked':''}></div>
+    <div class="row"><label for="sVol">${T('Volume','Volume')}</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="${S.volume}"></div>
+    <p class="note">${T('Si on n’entend rien : vérifiez le bouton « silencieux » sur le côté de l’iPhone et le volume.','Hoor je niets? Controleer de stil-knop aan de zijkant van de iPhone en het volume.')}</p>
   </div>
 
-  <div class="sec"><h2>Menu et jeux</h2>
-    <div class="row"><label for="g_talk">🗣️ Parler (pictos)</label><input type="checkbox" id="g_talk" ${S.games.talk?'checked':''}></div>
-    ${GAMES.map(g=>`<div class="row"><label for="g_${g.id}">${g.e} ${g.fr}</label><input type="checkbox" id="g_${g.id}" ${S.games[g.id]?'checked':''}></div>`).join('')}
-    <div class="row"><label for="sLevel">🧩 Encastrer : difficulté</label><select id="sLevel">${opt(1,S.puzzleLevel,'1 pièce')}${opt(2,S.puzzleLevel,'2 pièces')}</select></div>
+  <div class="sec"><h2>${T('Menu et jeux','Menu en spelletjes')}</h2>
+    <div class="row"><label for="g_talk">${TALK.e} ${label(TALK)}</label><input type="checkbox" id="g_talk" ${S.games.talk?'checked':''}></div>
+    ${GAMES.map(g=>`<div class="row"><label for="g_${g.id}">${g.e} ${label(g)}</label><input type="checkbox" id="g_${g.id}" ${S.games[g.id]?'checked':''}></div>`).join('')}
+    <div class="row"><label for="sLevel">🧩 ${T('Encastrer : difficulté','Puzzel: moeilijkheid')}</label><select id="sLevel">${opt(1,S.puzzleLevel,T('1 pièce','1 stuk'))}${opt(2,S.puzzleLevel,T('2 ou 3 pièces','2 of 3 stukken'))}</select></div>
   </div>
 
-  <div class="sec"><h2>Sécurité dans l’app</h2>
-    <div class="row"><label for="sSingle">Rester sur un seul écran (le bouton 🏠 disparaît)</label><select id="sSingle">${singleOpts}</select></div>
-    <div class="row"><label for="sHold">Bouton 🏠 : il faut appuyer 1 seconde (évite les sorties par accident)</label><input type="checkbox" id="sHold" ${S.homeHold?'checked':''}></div>
-    <div class="row"><label for="sWake">Garder l’écran allumé pendant le jeu</label><input type="checkbox" id="sWake" ${S.wake?'checked':''}></div>
-    <p class="note">Le cadenas 🔒 s’ouvre en appuyant 3 secondes, puis en répondant à une petite addition.</p>
+  <div class="sec"><h2>${T('Sécurité dans l’app','Veiligheid in de app')}</h2>
+    <div class="row"><label for="sSingle">${T('Rester sur un seul écran (le bouton 🏠 disparaît)','Op één scherm blijven (de 🏠-knop verdwijnt)')}</label><select id="sSingle">${singleOpts}</select></div>
+    <div class="row"><label for="sHold">${T('Bouton 🏠 : appuyer 1 seconde (évite les sorties par accident)','🏠-knop: 1 seconde indrukken (voorkomt per ongeluk verlaten)')}</label><input type="checkbox" id="sHold" ${S.homeHold?'checked':''}></div>
+    <div class="row"><label for="sWake">${T('Garder l’écran allumé pendant le jeu','Scherm aan laten tijdens het spelen')}</label><input type="checkbox" id="sWake" ${S.wake?'checked':''}></div>
+    <p class="note">${T('Le cadenas 🔒 s’ouvre en appuyant 3 secondes, puis en répondant à une petite addition.','Het slot 🔒 opent door 3 seconden in te drukken en daarna een kleine optelsom op te lossen.')}</p>
   </div>
 
-  <div class="sec"><h2>Empêcher Neo de quitter l’app : l’Accès guidé</h2>
-    <p>Une app web ne peut pas bloquer l’iPhone toute seule. Mais l’iPhone a un outil gratuit, déjà installé : l’<b>Accès guidé</b>. Il bloque l’iPhone sur une seule app.</p>
-    <p><b>À faire une seule fois :</b></p>
-    <ol>
+  <div class="sec"><h2>${T('Empêcher Neo de quitter l’app : l’Accès guidé','Voorkomen dat Neo de app verlaat: Begeleide toegang')}</h2>
+    <p>${T('Une app web ne peut pas bloquer l’iPhone toute seule. Mais l’iPhone a un outil gratuit, déjà installé : l’<b>Accès guidé</b>. Il bloque l’iPhone sur une seule app.','Een web-app kan de iPhone niet zelf vergrendelen. Maar de iPhone heeft een gratis, ingebouwde functie: <b>Begeleide toegang</b>. Die houdt de iPhone op één app.')}</p>
+    <p><b>${T('À faire une seule fois :','Eén keer instellen:')}</b></p>
+    <ol>${T(`
       <li>Ouvrez <b>Réglages</b> ⚙️, puis <b>Accessibilité</b>.</li>
       <li>Tout en bas, touchez <b>Accès guidé</b> et activez-le.</li>
-      <li>Touchez <b>Réglages des codes</b>, puis <b>Définir le code de l’accès guidé</b>. Choisissez un code que Neo ne connaît pas. Vous pouvez aussi activer Face ID.</li>
-      <li>Option conseillée : <b>Limite de temps</b> → activez une alarme si vous voulez limiter la durée.</li>
+      <li>Touchez <b>Réglages des codes</b>, puis <b>Définir le code de l’accès guidé</b>. Choisissez un code que Neo ne connaît pas. Vous pouvez aussi activer Face ID.</li>`,`
+      <li>Open <b>Instellingen</b> ⚙️, dan <b>Toegankelijkheid</b>.</li>
+      <li>Helemaal onderaan: tik op <b>Begeleide toegang</b> en zet het aan.</li>
+      <li>Tik op <b>Toegangscode-instellingen</b>, dan <b>Stel toegangscode in</b>. Kies een code die Neo niet kent. Je kunt ook Face ID aanzetten.</li>`)}
     </ol>
-    <p><b>À chaque trajet :</b></p>
-    <ol>
+    <p><b>${T('À chaque trajet :','Bij elke rit:')}</b></p>
+    <ol>${T(`
       <li>Ouvrez cette app.</li>
       <li>Appuyez <b>3 fois vite</b> sur le bouton sur le côté de l’iPhone (ou le bouton rond en bas sur les anciens iPhone).</li>
-      <li>Touchez <b>Options</b> en bas à gauche et désactivez <b>Boutons latéraux</b> et <b>Volume</b> si vous voulez. Touchez <b>OK</b>.</li>
-      <li>Touchez <b>Démarrer</b> en haut à droite. L’iPhone est bloqué sur l’app.</li>
+      <li>Touchez <b>Options</b> en bas à gauche et désactivez <b>Boutons latéraux</b> si vous voulez. Touchez <b>OK</b>.</li>
+      <li>Touchez <b>Démarrer</b> en haut à droite. L’iPhone est bloqué sur l’app.</li>`,`
+      <li>Open deze app.</li>
+      <li>Druk <b>3 keer snel</b> op de zijknop van de iPhone (of op de ronde knop onderaan bij oudere iPhones).</li>
+      <li>Tik linksonder op <b>Opties</b> en zet <b>Zijknop</b> uit als je wilt. Tik op <b>Gereed</b>.</li>
+      <li>Tik rechtsboven op <b>Start</b>. De iPhone blijft nu in de app.</li>`)}
     </ol>
-    <p><b>Pour arrêter :</b> appuyez 3 fois vite sur le bouton du côté, tapez votre code (ou Face ID), puis touchez <b>Fin</b> en haut à gauche.</p>
+    <p>${T('<b>Pour arrêter :</b> appuyez 3 fois vite sur le bouton du côté, tapez votre code (ou Face ID), puis touchez <b>Fin</b> en haut à gauche.','<b>Stoppen:</b> druk 3 keer snel op de zijknop, typ je code (of Face ID) en tik linksboven op <b>Stop</b>.')}</p>
   </div>
 
-  <div class="sec"><h2>À savoir</h2>
-    <p class="note">Les réglages et les photos restent seulement sur cet iPhone. Rien n’est envoyé sur internet. Si vous supprimez l’icône de l’app, les photos ajoutées sont perdues.</p>
-    <div class="row"><button class="btn" id="sReset">Remettre les réglages de départ</button><span id="resetMsg" class="note"></span></div>
+  <div class="sec"><h2>${T('À savoir','Goed om te weten')}</h2>
+    <p class="note">${T('Les réglages et les photos restent seulement sur cet iPhone. Rien n’est envoyé sur internet. Si vous supprimez l’icône de l’app, les photos ajoutées sont perdues.','Instellingen en foto’s blijven alleen op deze iPhone. Er wordt niets naar het internet gestuurd. Als je het icoon van de app verwijdert, zijn de toegevoegde foto’s weg.')}</p>
+    <div class="row"><button class="btn" id="sReset">${T('Remettre les réglages de départ','Standaardinstellingen terugzetten')}</button><span id="resetMsg" class="note"></span></div>
   </div>`;
 }
 
@@ -374,7 +388,8 @@ $('#setBody').addEventListener('change', e=>{
   }
   else if(id.startsWith('g_')) S.games[id.slice(2)] = t.checked;
   else if(id==='sVoice') S.voice=t.checked;
-  else if(id==='sLang') S.lang=t.value;
+  else if(id==='sLang'){ S.lang=t.value; save(); renderSettings(); return; }
+  else if(id==='sUi'){ S.ui=t.value; save(); renderSettings(); return; }
   else if(id==='sRate') S.rate=Number(t.value);
   else if(id==='sBig') S.bigView=t.checked;
   else if(id==='sSound') S.sound=t.checked;
@@ -390,8 +405,8 @@ $('#setBody').addEventListener('click', e=>{
   if(b.id==='sTest'){ audio(); speak({fr:'Bonjour Neo', nl:'Hallo Neo'}); return; }
   if(b.id==='phAdd'){ addPhoto(); return; }
   if(b.id==='sReset'){
-    if(b.dataset.armed){ const keepCustom=S.custom; S=JSON.parse(JSON.stringify(DEFAULTS)); S.custom=keepCustom; S.order=S.order.concat(keepCustom.map(c=>c.id)); save(); renderSettings(); $('#resetMsg').textContent='Réglages remis à zéro (photos gardées).'; }
-    else { b.dataset.armed='1'; b.textContent='Touchez encore pour confirmer'; }
+    if(b.dataset.armed){ const keepCustom=S.custom; S=JSON.parse(JSON.stringify(DEFAULTS)); S.custom=keepCustom; S.order=S.order.concat(keepCustom.map(c=>c.id)); save(); renderSettings(); $('#resetMsg').textContent=T('Réglages remis à zéro (photos gardées).','Instellingen teruggezet (foto’s bewaard).'); }
+    else { b.dataset.armed='1'; b.textContent=T('Touchez encore pour confirmer','Tik nog eens om te bevestigen'); }
     return;
   }
   const item=b.closest('.pitem'); if(!item) return;
@@ -399,17 +414,17 @@ $('#setBody').addEventListener('click', e=>{
   if(act==='up' && i>0){ [S.order[i-1],S.order[i]]=[S.order[i],S.order[i-1]]; }
   else if(act==='down' && i<S.order.length-1){ [S.order[i+1],S.order[i]]=[S.order[i],S.order[i+1]]; }
   else if(act==='del'){
-    if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Sûr ?'; b.style.width='auto'; return; }
+    if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent=T('Sûr ?','Zeker?'); b.style.width='auto'; return; }
     S.custom=S.custom.filter(c=>c.id!==pid); S.order=S.order.filter(x=>x!==pid); S.visible=S.visible.filter(x=>x!==pid);
   }
   save(); renderSettings();
   const again=$(`.pitem[data-id="${pid}"]`); if(again) again.scrollIntoView({block:'nearest'});
 });
 function addPhoto(){
-  const f=$('#ph').files[0], fr=$('#phFr').value.trim(), nl=$('#phNl').value.trim() || fr, msg=$('#phMsg');
-  if(!f){ msg.textContent='Choisissez d’abord une photo.'; return; }
-  if(!fr){ msg.textContent='Écrivez le mot en français.'; return; }
-  msg.textContent='Un instant…';
+  const f=$('#ph').files[0], nl=$('#phNl').value.trim(), fr=$('#phFr').value.trim() || nl, msg=$('#phMsg');
+  if(!f){ msg.textContent=T('Choisissez d’abord une photo.','Kies eerst een foto.'); return; }
+  if(!nl){ msg.textContent=T('Écrivez le mot en néerlandais.','Schrijf het woord in het Nederlands.'); return; }
+  msg.textContent='…';
   const url=URL.createObjectURL(f), img=new Image();
   img.onload=()=>{
     const m=360, sc=Math.min(1, m/Math.max(img.width,img.height));
@@ -418,10 +433,10 @@ function addPhoto(){
     URL.revokeObjectURL(url);
     const p={id:'c'+Date.now(), img:cv.toDataURL('image/jpeg',0.82), fr, nl, c:$('#phC').value};
     S.custom.push(p); S.order.unshift(p.id); S.visible.push(p.id);
-    if(!save()){ S.custom.pop(); S.order.shift(); S.visible.pop(); msg.textContent='Plus de place sur l’iPhone pour cette photo. Supprimez une autre photo.'; return; }
-    renderSettings(); $('#phMsg').textContent='Picto ajouté et affiché ✓';
+    if(!save()){ S.custom.pop(); S.order.shift(); S.visible.pop(); msg.textContent=T('Plus de place pour cette photo. Supprimez une autre photo.','Geen plaats meer voor deze foto. Verwijder eerst een andere foto.'); return; }
+    renderSettings(); $('#phMsg').textContent=T('Picto ajouté ✓','Pictogram toegevoegd ✓');
   };
-  img.onerror=()=>{ msg.textContent='Cette photo ne peut pas être lue. Essayez-en une autre.'; };
+  img.onerror=()=>{ msg.textContent=T('Cette photo ne peut pas être lue. Essayez-en une autre.','Deze foto kan niet gelezen worden. Probeer een andere.'); };
   img.src=url;
 }
 
@@ -580,35 +595,70 @@ function makeVent(){
 
 /* -- Encastrer: drag the shape into its hole -- */
 function makeEncastrer(){
-  const SH=['rond','carre','triangle','etoile','coeur'];
-  const COL={rond:'#ff6b6b',carre:'#4f9dff',triangle:'#ffc93c',etoile:'#4fd18b',coeur:'#e86fb0'};
-  let holes=[], pieces=[], drag=null, parts=[], idle=0, done=0;
-  const sz=()=>Math.min(W,H)*(S.puzzleLevel>1?0.2:0.26);
+  const SH=['rond','carre','triangle','etoile','coeur','ovale','losange'];
+  const COL=['#ff6b6b','#4f9dff','#ffc93c','#4fd18b','#e86fb0','#9a7bff','#ff9f43'];
+  const THEMES=[
+    {kind:'shape'},
+    {kind:'emoji', items:[['🐶','Hond','Chien'],['🐱','Kat','Chat'],['🐮','Koe','Vache'],['🐷','Varken','Cochon'],['🐸','Kikker','Grenouille'],['🐰','Konijn','Lapin'],['🦁','Leeuw','Lion'],['🐻','Beer','Ours'],['🐘','Olifant','Éléphant'],['🐟','Vis','Poisson']]},
+    {kind:'emoji', items:[['🍎','Appel','Pomme'],['🍌','Banaan','Banane'],['🍐','Peer','Poire'],['🍓','Aardbei','Fraise'],['🍕','Pizza','Pizza'],['🍟','Frietjes','Frites'],['🍇','Druiven','Raisin'],['🥕','Wortel','Carotte']]},
+    {kind:'emoji', items:[['🚌','Bus','Bus'],['🚗','Auto','Voiture'],['🚂','Trein','Train'],['✈️','Vliegtuig','Avion'],['🚲','Fiets','Vélo'],['🚀','Raket','Fusée'],['🚒','Brandweer','Pompiers'],['⛵','Boot','Bateau']]},
+    {kind:'emoji', items:[['⭐','Ster','Étoile'],['🌙','Maan','Lune'],['☀️','Zon','Soleil'],['☁️','Wolk','Nuage'],['🌈','Regenboog','Arc-en-ciel'],['🌸','Bloem','Fleur'],['🍄','Paddenstoel','Champignon'],['🎈','Ballon','Ballon']]}
+  ];
+  const BGS=[['#f3e6cf','#d9b98a','#6e5032'],['#e3f1e6','#a9d1b2','#3f6b4c'],['#e6ecf8','#b3c3e6','#3e4f7a'],['#f8e6ec','#e3b3c4','#7a3e55'],['#fdf3d8','#ecd08a','#7a6024']];
+  let holes=[], pieces=[], drag=null, parts=[], idle=0, done=0, lastTheme=-1, bg=BGS[0], fx=0, roundNo=0;
+  const sil=new Map();
+  function silhouette(e,s,col){
+    const k=e+'|'+Math.round(s)+'|'+col; if(sil.has(k)) return sil.get(k);
+    const c=document.createElement('canvas'); const z=Math.ceil(s*1.4*DPR); c.width=c.height=z; const x=c.getContext('2d');
+    x.textAlign='center'; x.textBaseline='middle'; x.font=`${s*DPR}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    x.fillText(e,z/2,z/2+s*DPR*0.06); x.globalCompositeOperation='source-in'; x.fillStyle=col; x.fillRect(0,0,z,z);
+    sil.set(k,c); return c;
+  }
   function path(shape,x,y,s){
     ctx.beginPath();
     if(shape==='rond') ctx.arc(x,y,s*0.5,0,7);
+    else if(shape==='ovale') ctx.ellipse(x,y,s*0.58,s*0.4,0,0,7);
+    else if(shape==='losange'){ ctx.moveTo(x,y-s*0.58); ctx.lineTo(x+s*0.45,y); ctx.lineTo(x,y+s*0.58); ctx.lineTo(x-s*0.45,y); ctx.closePath(); }
     else if(shape==='carre'){ const r=s*0.12, h=s*0.46; ctx.moveTo(x-h+r,y-h); ctx.arcTo(x+h,y-h,x+h,y+h,r); ctx.arcTo(x+h,y+h,x-h,y+h,r); ctx.arcTo(x-h,y+h,x-h,y-h,r); ctx.arcTo(x-h,y-h,x+h,y-h,r); }
     else if(shape==='triangle'){ ctx.moveTo(x,y-s*0.52); ctx.lineTo(x+s*0.56,y+s*0.44); ctx.lineTo(x-s*0.56,y+s*0.44); ctx.closePath(); }
     else if(shape==='etoile'){ for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?s*0.24:s*0.56; ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r); } ctx.closePath(); }
     else { const k=s*0.52; ctx.moveTo(x,y+k*0.9); ctx.bezierCurveTo(x-k*1.3,y+k*0.1,x-k*0.9,y-k*1.05,x,y-k*0.4); ctx.bezierCurveTo(x+k*0.9,y-k*1.05,x+k*1.3,y+k*0.1,x,y+k*0.9); }
   }
+  const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   function round(){
-    const n=S.puzzleLevel>1?2:1, pool=SH.slice().sort(()=>Math.random()-0.5).slice(0,n), s=sz();
+    roundNo++;
+    let ti; do { ti=Math.floor(Math.random()*THEMES.length); } while(ti===lastTheme); lastTheme=ti;
+    const th=THEMES[ti]; bg=BGS[Math.floor(Math.random()*BGS.length)]; fx=Math.floor(Math.random()*3);
+    // level 1: always 1 piece; level 2: 2 or 3 pieces
+    const n = S.puzzleLevel>1 ? (Math.random()<0.5?2:3) : 1;
+    const s = Math.min(W,H)*(n===1?rnd(0.24,0.3):n===2?0.2:0.17);
+    const picks = th.kind==='shape' ? shuffle(SH.slice()).slice(0,n).map((sh,i)=>({shape:sh,col:COL[SH.indexOf(sh)]}))
+                                    : shuffle(th.items.slice()).slice(0,n).map(it=>({emoji:it[0],nl:it[1],fr:it[2]}));
     const portrait=H>W;
-    holes=pool.map((sh,i)=>({shape:sh, x: portrait? W*(n===1?0.5:(i?0.72:0.28)) : W*(n===1?0.3:0.22+i*0.22), y: portrait? H*0.32 : H*(n===1?0.5:0.5)}));
-    const order=pool.slice().sort(()=>Math.random()-0.5);
-    pieces=order.map((sh,i)=>{ const hx= portrait? W*(n===1?0.5:(i?0.72:0.28)) : W*(n===1?0.72:0.62+i*0.2), hy= portrait? H*0.74 : H*0.5;
-      return {shape:sh,x:hx,y:hy,hx,hy,placed:false,anim:null,s}; });
+    // holes spread on one side, pieces on the other (sides swap at random), with a little jitter
+    const flip=Math.random()<0.5;
+    const slots=(k,band)=>Array.from({length:k},(_,i)=>{ const t=(i+1)/(k+1);
+      return portrait ? {x:W*t+rnd(-W*0.05,W*0.05), y:H*band+rnd(-H*0.04,H*0.04)} : {x:W*band+rnd(-W*0.03,W*0.03), y:H*(0.12+0.76*t)+rnd(-H*0.04,H*0.04)}; });
+    const hs=slots(n, flip?0.72:0.33), ps=shuffle(slots(n, flip?0.33:0.72));
+    holes=picks.map((p,i)=>Object.assign({x:hs[i].x,y:hs[i].y},p));
+    pieces=picks.map((p,i)=>Object.assign({x:ps[i].x,y:ps[i].y,hx:ps[i].x,hy:ps[i].y,placed:false,anim:null,s,wob:rnd(0,6)},p));
     idle=0; done=0;
   }
   round();
-  const celebrate=()=>{ for(let i=0;i<70;i++){ const a=rnd(0,7), sp=rnd(80,360); parts.push({x:W/2,y:H/2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,h:rnd(0,360),life:1}); } arpeggio(6); };
+  const celebrate=()=>{
+    if(fx===0) for(let i=0;i<70;i++){ const a=rnd(0,7), sp=rnd(80,360); parts.push({k:0,x:W/2,y:H/2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,h:rnd(0,360),life:1}); }
+    else if(fx===1) for(let i=0;i<24;i++) parts.push({k:1,x:rnd(0,W),y:H+rnd(0,120),vx:rnd(-15,15),vy:-rnd(120,260),h:rnd(30,60),life:1.4});
+    else for(let i=0;i<5;i++) parts.push({k:2,x:W/2,y:H/2,r:i*-40,life:1.2,h:rnd(0,360)});
+    const base=Math.floor(rnd(3,8)); const pat=[[0,1,2,3,5],[0,2,4,5],[5,4,2,4,5],[0,2,1,3,5]][Math.floor(rnd(0,4))];
+    pat.forEach((k,i)=>setTimeout(()=>chime(note(base+k),1.4,0.18),i*120));
+  };
   const hit=(p)=>pieces.slice().reverse().find(q=>!q.placed && Math.hypot(p.x-q.x,p.y-q.y)<q.s*0.85);
-  const hole=(q)=>holes.find(h=>h.shape===q.shape);
+  const hole=(q)=>holes.find(h=>q.emoji? h.emoji===q.emoji : h.shape===q.shape);
   const place=(q)=>{ const h=hole(q); q.anim={fx:q.x,fy:q.y,tx:h.x,ty:h.y,t:0}; q.placed=true; chime(note(8),1.4,0.22); puff(500,0.12,0.25);
-    if(pieces.every(p=>p.placed)){ setTimeout(celebrate,250); done=2.6; } };
+    if(q.emoji) setTimeout(()=>speak(q),250);
+    if(pieces.every(p=>p.placed)){ setTimeout(celebrate,350); done=3; } };
   return {
-    resize: round,
+    resize(){ sil.clear(); round(); },
     down(p,id){ const q=hit(p); idle=0; if(q){ drag={q,id,ox:q.x-p.x,oy:q.y-p.y}; chime(note(4),0.4,0.1); } },
     move(p,id){ if(!drag||drag.id!==id) return; const q=drag.q; q.x=p.x+drag.ox; q.y=p.y+drag.oy; idle=0;
       const h=hole(q); if(Math.hypot(q.x-h.x,q.y-h.y)<q.s*0.35){ drag=null; place(q); } },
@@ -616,26 +666,36 @@ function makeEncastrer(){
       if(Math.hypot(q.x-h.x,q.y-h.y)<q.s*0.7) place(q); else { q.anim={fx:q.x,fy:q.y,tx:q.hx,ty:q.hy,t:0}; chime(note(1),0.5,0.08); } },
     update(dt){
       pieces.forEach(q=>{ if(q.anim){ q.anim.t=Math.min(1,q.anim.t+dt*4); const e=1-Math.pow(1-q.anim.t,3); q.x=q.anim.fx+(q.anim.tx-q.anim.fx)*e; q.y=q.anim.fy+(q.anim.ty-q.anim.fy)*e; if(q.anim.t>=1) q.anim=null; } });
-      parts.forEach(q=>{ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=200*dt; q.life-=dt*0.6; }); parts=parts.filter(q=>q.life>0);
+      parts.forEach(q=>{ if(q.k===2){ q.r+=160*dt; } else { q.x+=q.vx*dt; q.y+=q.vy*dt; if(q.k===0) q.vy+=200*dt; } q.life-=dt*0.6; }); parts=parts.filter(q=>q.life>0);
       if(done>0){ done-=dt; if(done<=0) round(); }
       idle+=dt;
       if(idle>9 && !drag){ idle=0; const q=pieces.find(p=>!p.placed); if(q){ const h=hole(q); q.anim={fx:q.x,fy:q.y,tx:q.x+(h.x-q.x)*0.45,ty:q.y+(h.y-q.y)*0.45,t:0}; q.hx=q.anim.tx; q.hy=q.anim.ty; chime(note(5),0.8,0.1); } }
     },
     draw(t){
-      ctx.fillStyle='#f3e6cf'; ctx.fillRect(0,0,W,H);
-      ctx.fillStyle='#d9b98a'; const bw=Math.min(W,H)*0.04; ctx.fillRect(0,0,W,bw); ctx.fillRect(0,H-bw,W,bw);
+      ctx.fillStyle=bg[0]; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=bg[1]; const bw=Math.min(W,H)*0.04; ctx.fillRect(0,0,W,bw); ctx.fillRect(0,H-bw,W,bw);
       holes.forEach(h=>{ const s=pieces[0].s*1.06, pulse= idle>6 ? 1+Math.sin(t*6)*0.04 : 1;
-        ctx.save(); ctx.translate(h.x,h.y); ctx.scale(pulse,pulse); path(h.shape,0,0,s); ctx.fillStyle='#7a5a35'; ctx.fill();
-        path(h.shape,0,4,s*0.94); ctx.fillStyle='#5b4126'; ctx.fill(); ctx.restore(); });
-      pieces.slice().sort((a,b)=>(drag&&drag.q===a)?1:(drag&&drag.q===b)?-1:0).forEach(q=>{
-        const lifted = drag && drag.q===q; const sc= lifted?1.08:1;
-        ctx.save(); ctx.translate(q.x,q.y); ctx.scale(sc,sc);
-        if(!q.placed||q.anim){ path(q.shape,4,lifted?14:7,q.s); ctx.fillStyle='rgba(0,0,0,0.22)'; ctx.fill(); }
-        path(q.shape,0,0,q.s); ctx.fillStyle=COL[q.shape]; ctx.fill();
-        ctx.lineWidth=4; ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.stroke();
-        ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(0,0,q.s*0.07,0,7); ctx.fill();
+        ctx.save(); ctx.translate(h.x,h.y); ctx.scale(pulse,pulse);
+        if(h.emoji){ const c=silhouette(h.emoji,s,bg[2]); const z=c.width/DPR; ctx.globalAlpha=0.85; ctx.drawImage(c,-z/2,-z/2,z,z); ctx.globalAlpha=1; }
+        else { path(h.shape,0,0,s); ctx.fillStyle=bg[2]; ctx.globalAlpha=0.85; ctx.fill(); ctx.globalAlpha=1; path(h.shape,0,4,s*0.94); ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.fill(); }
         ctx.restore(); });
-      parts.forEach(q=>{ ctx.fillStyle=`hsla(${q.h},90%,55%,${q.life})`; ctx.beginPath(); ctx.arc(q.x,q.y,6,0,7); ctx.fill(); });
+      pieces.slice().sort((a,b)=>(drag&&drag.q===a)?1:(drag&&drag.q===b)?-1:0).forEach(q=>{
+        const lifted = drag && drag.q===q; const sc= lifted?1.08:1+ (q.placed?0:Math.sin(t*1.5+q.wob)*0.015);
+        ctx.save(); ctx.translate(q.x,q.y); ctx.scale(sc,sc);
+        if(q.emoji){
+          if(!q.placed||q.anim){ const c=silhouette(q.emoji,q.s,'rgba(0,0,0,0.22)'); const z=c.width/DPR; ctx.drawImage(c,-z/2+4,-z/2+(lifted?14:7),z,z); }
+          ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`${q.s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.fillText(q.emoji,0,q.s*0.06);
+        } else {
+          if(!q.placed||q.anim){ path(q.shape,4,lifted?14:7,q.s); ctx.fillStyle='rgba(0,0,0,0.22)'; ctx.fill(); }
+          path(q.shape,0,0,q.s); ctx.fillStyle=q.col; ctx.fill(); ctx.lineWidth=4; ctx.strokeStyle='rgba(0,0,0,0.15)'; ctx.stroke();
+          ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(0,0,q.s*0.07,0,7); ctx.fill();
+        }
+        ctx.restore(); });
+      parts.forEach(q=>{
+        if(q.k===0){ ctx.fillStyle=`hsla(${q.h},90%,55%,${q.life})`; ctx.beginPath(); ctx.arc(q.x,q.y,6,0,7); ctx.fill(); }
+        else if(q.k===1){ ctx.globalAlpha=Math.min(1,q.life); ctx.font='34px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; ctx.textAlign='center'; ctx.fillText('⭐',q.x,q.y); ctx.globalAlpha=1; }
+        else if(q.r>0){ ctx.strokeStyle=`hsla(${q.h},80%,55%,${Math.max(0,q.life)*0.7})`; ctx.lineWidth=8; ctx.beginPath(); ctx.arc(q.x,q.y,q.r,0,7); ctx.stroke(); }
+      });
     }
   };
 }

@@ -1,4 +1,4 @@
-# Trajet calme
+# Rustige rit
 
 Petite app web hors-ligne pour les trajets : pictos qui parlent (français / néerlandais), cinq jeux calmes, réglages protégés.
 

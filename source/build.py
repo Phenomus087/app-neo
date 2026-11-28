@@ -4,17 +4,17 @@ root = pathlib.Path(__file__).parent
 src, dist = root/'src', root/'dist'
 css=(src/'style.css').read_text(); body=(src/'body.html').read_text(); js=(src/'app.js').read_text()
 ver = time.strftime('%Y%m%d%H%M')
-head_meta = '''<title>Trajet calme</title>
+head_meta = '''<title>Rustige rit</title>
 <meta name="claude:viewport-fit-sides" content="cover">'''
 full = f'''<!doctype html>
-<html lang="fr">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Trajet calme</title>
+<title>Rustige rit</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Trajet calme">
+<meta name="apple-mobile-web-app-title" content="Rustige rit">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d1526">
 <meta name="format-detection" content="telephone=no">
@@ -32,13 +32,13 @@ full = f'''<!doctype html>
 (dist/'index.html').write_text(full)
 (root/'artifact.html').write_text(f'{head_meta}\n<style>{css}</style>\n{body}\n<script>{js}</script>\n')
 (dist/'manifest.webmanifest').write_text('''{
-  "name": "Trajet calme", "short_name": "Trajet calme", "lang": "fr",
+  "name": "Rustige rit", "short_name": "Rustige rit", "lang": "nl",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
   "background_color": "#0d1526", "theme_color": "#0d1526",
   "icons": [{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
 }
 ''')
-(dist/'sw.js').write_text(f'''const CACHE='trajet-calme-{ver}';
+(dist/'sw.js').write_text(f'''const CACHE='rustige-rit-{ver}';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));}});
 self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));}});
