@@ -89,10 +89,13 @@ select,input[type=text],input[type=range]{font:inherit;font-size:16px;background
 input[type=range]{padding:0;accent-color:var(--accent);flex:1;min-width:140px}
 input[type=checkbox]{width:28px;height:28px;accent-color:var(--accent);flex:none}
 .plist{display:flex;flex-direction:column;gap:6px}
-.pitem{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:6px 8px}
+.pitem{display:flex;align-items:center;gap:8px 10px;background:var(--bg);border-radius:14px;padding:6px 8px;flex-wrap:wrap}
+.pitem .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.btn.recording{background:var(--danger);color:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.6}}
 .pitem .e{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:1.7rem;background:var(--c);flex:none;overflow:hidden}
 .pitem .e img{width:100%;height:100%;object-fit:cover}
-.pitem .n{flex:1;min-width:0;line-height:1.15}
+.pitem .n{flex:1;min-width:90px;line-height:1.15}
 .pitem .n small{color:var(--muted);display:block}
 .count{color:var(--accent);font-weight:700}
 .note{font-size:.92rem}

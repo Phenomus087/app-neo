@@ -57,7 +57,7 @@ const DEFAULTS = {
   lang:'nl', ui:'nl', rate:0.85, voice:true, bigView:true,
   sound:true, volume:0.7,
   games:{lumieres:true, ballons:true, calme:true, vent:true, encastrer:true, talk:true},
-  single:'', homeHold:true, puzzleLevel:1, wake:false
+  single:'', homeHold:true, puzzleLevel:1, wake:false, photos:{}
 };
 let S = load();
 function load(){
@@ -65,6 +65,7 @@ function load(){
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ s = {}; }
   const out = Object.assign({}, DEFAULTS, s);
   out.games = Object.assign({}, DEFAULTS.games, s.games || {});
+  if(!out.photos || typeof out.photos!=='object') out.photos = {};
   if(!Array.isArray(out.custom)) out.custom = [];
   if(!Array.isArray(out.visible)) out.visible = DEFAULTS.visible.slice();
   if(!Array.isArray(out.order)) out.order = DEFAULTS.order.slice();
@@ -78,7 +79,7 @@ function save(){
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
   catch(e){ return false; }
 }
-function pictoById(id){ return PICTOS.find(p=>p.id===id) || S.custom.find(p=>p.id===id); }
+function pictoById(id){ const p = PICTOS.find(p=>p.id===id) || S.custom.find(p=>p.id===id); return (p && S.photos[id]) ? Object.assign({}, p, {img:S.photos[id]}) : p; }
 function label(p){ return S.lang==='fr' ? p.fr : S.lang==='both' ? p.nl + ' · ' + p.fr : p.nl; }
 function color(p){ return C[p.c] || p.c || 'var(--panel-2)'; }
 
@@ -130,18 +131,46 @@ function pickVoice(l){
   }
   return null;
 }
+/* ---------------- recorded voices (parent's own voice) ---------------- */
+const REC = (()=>{
+  let dbp=null;
+  const open=()=> dbp || (dbp=new Promise((res,rej)=>{ try{ const r=indexedDB.open('rustige-rit',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('rec'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }));
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{ const t=db.transaction('rec',mode); const q=fn(t.objectStore('rec'));
+    t.oncomplete=()=>res(q && q.result); t.onerror=()=>rej(t.error); }));
+  return { get:k=>tx('readonly',st=>st.get(k)), set:(k,v)=>tx('readwrite',st=>st.put(v,k)), del:k=>tx('readwrite',st=>st.delete(k)), keys:()=>tx('readonly',st=>st.getAllKeys()) };
+})();
+let recIds=new Set(), player=null;
+REC.keys().then(k=>{ recIds=new Set(k||[]); }).catch(()=>{});
+function stopVoice(){ try{ speechSynthesis.cancel(); }catch(e){} if(player){ try{ player.pause(); }catch(e){} player=null; } }
+function playRec(id){
+  return REC.get(id).then(r=>{
+    if(!r) return false;
+    stopVoice();
+    const url=URL.createObjectURL(new Blob([r.data],{type:r.type}));
+    player=new Audio(url); player.onended=()=>URL.revokeObjectURL(url);
+    return player.play().then(()=>true).catch(()=>false);
+  }).catch(()=>false);
+}
 function speak(p){
-  if(!S.voice || !('speechSynthesis' in window)) return;
+  if(!S.voice) return;
+  if(p.id && recIds.has(p.id)){ playRec(p.id).then(ok=>{ if(!ok) tts(p); }); return; }
+  tts(p);
+}
+function tts(p){
+  if(!('speechSynthesis' in window)) return;
   try {
-    speechSynthesis.cancel();
+    if(player){ try{ player.pause(); }catch(e){} player=null; }
     const langs = S.lang==='both' ? ['nl','fr'] : [S.lang];
-    langs.forEach(l=>{
+    const go=()=>{ try{ speechSynthesis.resume(); }catch(e){} langs.forEach(l=>{
       const u = new SpeechSynthesisUtterance(l==='fr' ? p.fr : p.nl);
       const v = pickVoice(l);
       u.lang = v ? v.lang : (l==='fr' ? 'fr-FR' : 'nl-NL'); if(v) u.voice = v;
       u.rate = S.rate; u.pitch = 1.05;
       speechSynthesis.speak(u);
-    });
+    }); };
+    // iOS drops an utterance spoken right after cancel(): only cancel when busy, then wait a moment
+    if(speechSynthesis.speaking || speechSynthesis.pending){ speechSynthesis.cancel(); setTimeout(go,120); } else go();
   } catch(e){}
 }
 if('speechSynthesis' in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = ()=>speechSynthesis.getVoices(); }
@@ -279,7 +308,7 @@ $('#lockCancel').addEventListener('click', ()=>{ $('#lockDlg').hidden=true; });
 /* ---------------- settings ---------------- */
 let returnTo='home';
 function openSettings(){ returnTo=current; if(current==='game') stopGame(); renderSettings(); show('settings'); }
-$('#closeSettings').addEventListener('click', ()=>{ save(); applyMode(); wakeLock(); });
+$('#closeSettings').addEventListener('click', ()=>{ if(rec) rec.stop(); save(); applyMode(); wakeLock(); });
 
 function opt(v, cur, txt){ return `<option value="${v}" ${String(v)===String(cur)?'selected':''}>${txt}</option>`; }
 function T(fr, nl){ return S.ui==='fr' ? fr : nl; }
@@ -300,20 +329,32 @@ function renderSettings(){
 
   <div class="sec"><h2>${T('Pictos de communication','Pictogrammen')} <span class="count">${S.visible.length} ${T('affichés','zichtbaar')}</span></h2>
     <p class="note">${T('Cochez ceux à montrer. Commencez avec peu de pictos (2 à 4), comme au CAR, puis ajoutez-en petit à petit. Les flèches changent l’ordre.','Vink aan welke getoond worden. Begin met weinig pictogrammen (2 tot 4), zoals in het CAR, en voeg er stap voor stap bij. De pijlen veranderen de volgorde.')}</p>
+    <p class="note">${T('🎤 = enregistrer le mot avec votre voix (6 secondes max). Une voix connue (papa, maman) aide souvent plus que la voix de l’iPhone. ▶ = écouter, 🗑 = effacer l’enregistrement.','🎤 = het woord opnemen met je eigen stem (max. 6 seconden). Een bekende stem (papa, mama) helpt vaak meer dan de stem van de iPhone. ▶ = beluisteren, 🗑 = opname wissen.')}</p>
+    <p class="note">${T('📷 = remplacer le dessin par une vraie photo (par exemple une photo de vous sur « Papa »).','📷 = de tekening vervangen door een echte foto (bijvoorbeeld een foto van jou bij “Papa”).')}</p>
+    <input type="file" id="phPick" accept="image/*" hidden>
+    <p class="note count" id="recMsg" aria-live="polite"></p>
     <div class="plist" id="plist">${items.map((p,i)=>`
       <div class="pitem" data-id="${p.id}">
         <input type="checkbox" id="v_${p.id}" ${S.visible.includes(p.id)?'checked':''} aria-label="${esc(p.nl)}">
         <span class="e" style="--c:${color(p)}">${p.img?`<img alt="" src="${p.img}">`:p.e}</span>
         <label class="n" for="v_${p.id}">${esc(S.ui==='fr'?p.fr:p.nl)}<small>${esc(S.ui==='fr'?p.nl:p.fr)}</small></label>
+        <span class="ctl">
+        <button class="btn small" data-act="rec" aria-label="${T('Enregistrer ma voix','Mijn stem opnemen')}">🎤</button>
+        ${p.id.startsWith('c')?'':`<button class="btn small" data-act="photo" aria-label="${T('Mettre une photo','Foto kiezen')}">📷</button>`}
+        ${S.photos[p.id]?`<button class="btn small del" data-act="unphoto" aria-label="${T('Enlever la photo','Foto weghalen')}">🖼✕</button>`:''}
+        ${recIds.has(p.id)?`<button class="btn small" data-act="play" aria-label="${T('Écouter','Beluisteren')}">▶</button><button class="btn small del" data-act="delrec" aria-label="${T('Effacer l’enregistrement','Opname wissen')}">🗑</button>`:''}
         <button class="btn small" data-act="up" aria-label="↑" ${i===0?'disabled':''}>↑</button>
         <button class="btn small" data-act="down" aria-label="↓" ${i===items.length-1?'disabled':''}>↓</button>
         ${p.img?`<button class="btn small del" data-act="del" aria-label="${T('Supprimer','Verwijderen')}">✕</button>`:''}
+        </span>
       </div>`).join('')}</div>
   </div>
 
   <div class="sec"><h2>${T('Ajouter un picto avec une photo','Een pictogram met een foto toevoegen')}</h2>
     <p class="note">${T('Neo savait choisir entre des photos. Une photo de sa gourde, de sa compote ou de maman marche souvent mieux qu’un dessin.','Neo kon kiezen tussen foto’s. Een foto van zijn drinkbus, zijn appelmoes of mama werkt vaak beter dan een tekening.')}</p>
     <div class="row"><input type="file" id="ph" accept="image/*"></div>
+    <div class="row" id="famChips">${[['Papa','Papa'],['Mama','Maman'],['Broer','Frère'],['Zus','Sœur'],['Oma','Mamie'],['Opa','Papy'],['Juf','Institutrice']].map(([n,f])=>`<button class="btn small" data-fam="${n}|${f}">${S.ui==='fr'?f:n}</button>`).join('')}</div>
+    <p class="note">${T('Pour la famille : touchez un nom ci-dessus puis remplacez-le par le prénom (ex. le prénom de sa sœur).','Voor de familie: tik op een naam hierboven en vervang die eventueel door de voornaam (bv. de naam van zijn zus).')}</p>
     <div class="row"><label for="phNl">${T('Mot en néerlandais','Woord in het Nederlands')}</label><input type="text" id="phNl" placeholder="bv. Mijn drinkbus"></div>
     <div class="row"><label for="phFr">${T('Mot en français (facultatif)','Woord in het Frans (niet verplicht)')}</label><input type="text" id="phFr" placeholder="ex. Ma gourde"></div>
     <div class="row"><label for="phC">${T('Couleur','Kleur')}</label><select id="phC">
@@ -326,7 +367,8 @@ function renderSettings(){
     <div class="row"><label for="sVoice">${T('Dire le mot à voix haute','Het woord hardop zeggen')}</label><input type="checkbox" id="sVoice" ${S.voice?'checked':''}></div>
     <div class="row"><label for="sRate">${T('Vitesse','Snelheid')}</label><input type="range" id="sRate" min="0.5" max="1.2" step="0.05" value="${S.rate}"></div>
     <div class="row"><label for="sBig">${T('Montrer le picto en grand après un appui','Het pictogram groot tonen na een tik')}</label><input type="checkbox" id="sBig" ${S.bigView?'checked':''}></div>
-    <div class="row"><button class="btn" id="sTest">${T('Essayer la voix','Stem testen')}</button></div>
+    <div class="row"><button class="btn" id="sTest">${T('Essayer la voix','Stem testen')}</button><span class="note" id="voiceInfo"></span></div>
+    <p class="note">${T('Pas de son ? 1) Le bouton silencieux sur le côté de l’iPhone ne doit pas montrer d’orange. 2) Montez le volume pendant que l’app est ouverte. 3) Réglages > Accessibilité > Contenu énoncé > Voix > Nederlands : téléchargez une voix.','Geen geluid? 1) De stil-knop aan de zijkant van de iPhone mag geen oranje tonen. 2) Zet het volume hoger terwijl de app open is. 3) Instellingen > Toegankelijkheid > Gesproken materiaal > Stemmen > Nederlands: download een stem.')}</p>
   </div>
 
   <div class="sec"><h2>${T('Sons des jeux','Geluiden van de spelletjes')}</h2>
@@ -381,6 +423,7 @@ function renderSettings(){
 
 $('#setBody').addEventListener('change', e=>{
   const t=e.target, id=t.id;
+  if(id==='phPick'){ setPictoPhoto(t.files[0]); return; }
   if(id.startsWith('v_')){
     const pid=id.slice(2);
     S.visible = S.visible.filter(x=>x!==pid); if(t.checked) S.visible.push(pid);
@@ -402,42 +445,101 @@ $('#setBody').addEventListener('change', e=>{
 });
 $('#setBody').addEventListener('click', e=>{
   const b=e.target.closest('button'); if(!b) return;
-  if(b.id==='sTest'){ audio(); speak({fr:'Bonjour Neo', nl:'Hallo Neo'}); return; }
+  if(b.id==='sTest'){ audio(); speak({fr:'Bonjour Neo', nl:'Hallo Neo'});
+    const vs=('speechSynthesis' in window)?speechSynthesis.getVoices():[]; const l=S.lang==='fr'?'fr':'nl'; const v=pickVoice(l);
+    const m=$('#voiceInfo'); if(m) m.textContent = !('speechSynthesis' in window) ? T('Cet appareil n’a pas de voix de synthèse.','Dit toestel heeft geen spraakstem.')
+      : T(`Voix trouvées : ${vs.length}. Voix utilisée : ${v?v.name+' ('+v.lang+')':'par défaut'}.`, `Stemmen gevonden: ${vs.length}. Gebruikte stem: ${v?v.name+' ('+v.lang+')':'standaard'}.`);
+    return; }
   if(b.id==='phAdd'){ addPhoto(); return; }
+  if(b.dataset.fam){ const [n,f]=b.dataset.fam.split('|'); $('#phNl').value=n; $('#phFr').value=f; $('#phC').value='social'; return; }
   if(b.id==='sReset'){
-    if(b.dataset.armed){ const keepCustom=S.custom; S=JSON.parse(JSON.stringify(DEFAULTS)); S.custom=keepCustom; S.order=S.order.concat(keepCustom.map(c=>c.id)); save(); renderSettings(); $('#resetMsg').textContent=T('Réglages remis à zéro (photos gardées).','Instellingen teruggezet (foto’s bewaard).'); }
+    if(b.dataset.armed){ const keepCustom=S.custom, keepPhotos=S.photos; S=JSON.parse(JSON.stringify(DEFAULTS)); S.custom=keepCustom; S.photos=keepPhotos; S.order=S.order.concat(keepCustom.map(c=>c.id)); save(); renderSettings(); $('#resetMsg').textContent=T('Réglages remis à zéro (photos gardées).','Instellingen teruggezet (foto’s bewaard).'); }
     else { b.dataset.armed='1'; b.textContent=T('Touchez encore pour confirmer','Tik nog eens om te bevestigen'); }
     return;
   }
   const item=b.closest('.pitem'); if(!item) return;
   const pid=item.dataset.id, i=S.order.indexOf(pid), act=b.dataset.act;
+  if(act==='rec'){ startRec(pid,b); return; }
+  if(rec) return;
+  if(act==='play'){ audio(); playRec(pid); return; }
+  if(act==='photo'){ photoTarget=pid; const inp=$('#phPick'); inp.value=''; inp.click(); return; }
+  if(act==='unphoto'){ delete S.photos[pid]; save(); renderSettings(); const a=$(`.pitem[data-id="${pid}"]`); if(a) a.scrollIntoView({block:'nearest'}); return; }
+  if(act==='delrec'){ REC.del(pid).catch(()=>{}); recIds.delete(pid); renderSettings(); const a=$(`.pitem[data-id="${pid}"]`); if(a) a.scrollIntoView({block:'nearest'}); return; }
   if(act==='up' && i>0){ [S.order[i-1],S.order[i]]=[S.order[i],S.order[i-1]]; }
   else if(act==='down' && i<S.order.length-1){ [S.order[i+1],S.order[i]]=[S.order[i],S.order[i+1]]; }
   else if(act==='del'){
     if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent=T('Sûr ?','Zeker?'); b.style.width='auto'; return; }
-    S.custom=S.custom.filter(c=>c.id!==pid); S.order=S.order.filter(x=>x!==pid); S.visible=S.visible.filter(x=>x!==pid);
+    REC.del(pid).catch(()=>{}); recIds.delete(pid); S.custom=S.custom.filter(c=>c.id!==pid); S.order=S.order.filter(x=>x!==pid); S.visible=S.visible.filter(x=>x!==pid);
   }
   save(); renderSettings();
   const again=$(`.pitem[data-id="${pid}"]`); if(again) again.scrollIntoView({block:'nearest'});
 });
+// square photo, slightly biased to the top so faces stay in frame
+function resizePhoto(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      const side=Math.min(img.width,img.height), sx=(img.width-side)/2, sy=(img.height-side)*0.25, m=Math.min(400,side);
+      const cv=document.createElement('canvas'); cv.width=cv.height=m;
+      const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,m,m); cx.drawImage(img,sx,sy,side,side,0,0,m,m);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg',0.82));
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(); };
+    img.src=url;
+  });
+}
+const noRoom=()=>T('Plus de place pour cette photo. Supprimez une autre photo.','Geen plaats meer voor deze foto. Verwijder eerst een andere foto.');
+const badPhoto=()=>T('Cette photo ne peut pas être lue. Essayez-en une autre.','Deze foto kan niet gelezen worden. Probeer een andere.');
 function addPhoto(){
   const f=$('#ph').files[0], nl=$('#phNl').value.trim(), fr=$('#phFr').value.trim() || nl, msg=$('#phMsg');
   if(!f){ msg.textContent=T('Choisissez d’abord une photo.','Kies eerst een foto.'); return; }
   if(!nl){ msg.textContent=T('Écrivez le mot en néerlandais.','Schrijf het woord in het Nederlands.'); return; }
   msg.textContent='…';
-  const url=URL.createObjectURL(f), img=new Image();
-  img.onload=()=>{
-    const m=360, sc=Math.min(1, m/Math.max(img.width,img.height));
-    const cv=document.createElement('canvas'); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
-    const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
-    URL.revokeObjectURL(url);
-    const p={id:'c'+Date.now(), img:cv.toDataURL('image/jpeg',0.82), fr, nl, c:$('#phC').value};
+  resizePhoto(f).then(img=>{
+    const p={id:'c'+Date.now(), img, fr, nl, c:$('#phC').value};
     S.custom.push(p); S.order.unshift(p.id); S.visible.push(p.id);
-    if(!save()){ S.custom.pop(); S.order.shift(); S.visible.pop(); msg.textContent=T('Plus de place pour cette photo. Supprimez une autre photo.','Geen plaats meer voor deze foto. Verwijder eerst een andere foto.'); return; }
-    renderSettings(); $('#phMsg').textContent=T('Picto ajouté ✓','Pictogram toegevoegd ✓');
+    if(!save()){ S.custom.pop(); S.order.shift(); S.visible.pop(); msg.textContent=noRoom(); return; }
+    renderSettings(); $('#phMsg').textContent=T('Picto ajouté ✓ Il est en haut de la liste. Touchez 🎤 pour enregistrer le prénom avec votre voix.','Pictogram toegevoegd ✓ Het staat bovenaan de lijst. Tik op 🎤 om de naam met je eigen stem op te nemen.');
+  }).catch(()=>{ msg.textContent=badPhoto(); });
+}
+let photoTarget=null;
+function setPictoPhoto(file){
+  const pid=photoTarget; photoTarget=null; if(!file||!pid) return;
+  recMsg('…');
+  resizePhoto(file).then(img=>{
+    const old=S.photos[pid]; S.photos[pid]=img; const wasVisible=S.visible.includes(pid); if(!wasVisible) S.visible.push(pid);
+    if(!save()){ if(old) S.photos[pid]=old; else delete S.photos[pid]; if(!wasVisible) S.visible.pop(); recMsg(noRoom()); return; }
+    renderSettings(); recMsg(T('Photo mise ✓','Foto ingesteld ✓')); const a=$(`.pitem[data-id="${pid}"]`); if(a) a.scrollIntoView({block:'nearest'});
+  }).catch(()=>recMsg(badPhoto()));
+}
+
+/* ---------------- recorder ---------------- */
+let rec=null;
+function recMime(){ const c=['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm']; for(const m of c){ try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; }catch(e){} } return ''; }
+function recMsg(t){ const m=$('#recMsg'); if(m) m.textContent=t; }
+async function startRec(pid, btn){
+  if(rec){ rec.stop(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ recMsg(T('Le micro n’est pas disponible ici. Il marche dans l’app installée sur l’iPhone.','De microfoon is hier niet beschikbaar. Hij werkt in de geïnstalleerde app op de iPhone.')); return; }
+  let stream;
+  try{
+    try{ if(navigator.audioSession) navigator.audioSession.type='play-and-record'; }catch(e){}
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){ recMsg(T('Pas d’accès au micro. Autorisez le micro pour Safari dans Réglages > Safari > Micro.','Geen toegang tot de microfoon. Sta de microfoon toe via Instellingen > Safari > Microfoon.')); return; }
+  const mime=recMime(); const chunks=[];
+  try{ rec=new MediaRecorder(stream, mime?{mimeType:mime}:undefined); }catch(e){ stream.getTracks().forEach(t=>t.stop()); recMsg('MediaRecorder ✕'); return; }
+  rec.ondataavailable=e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop()); clearTimeout(rec._t); const type=rec.mimeType||mime||'audio/mp4'; rec=null;
+    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+    if(!chunks.length){ renderSettings(); return; }
+    const data=await new Blob(chunks,{type}).arrayBuffer();
+    try{ await REC.set(pid,{data,type}); recIds.add(pid); renderSettings(); recMsg(T('Enregistré ✓ Touchez ▶ pour écouter.','Opgenomen ✓ Tik op ▶ om te luisteren.')); }
+    catch(e){ renderSettings(); recMsg(T('Impossible d’enregistrer : plus de place ?','Opslaan lukt niet: geen plaats meer?')); }
+    const again=$(`.pitem[data-id="${pid}"]`); if(again) again.scrollIntoView({block:'nearest'});
   };
-  img.onerror=()=>{ msg.textContent=T('Cette photo ne peut pas être lue. Essayez-en une autre.','Deze foto kan niet gelezen worden. Probeer een andere.'); };
-  img.src=url;
+  stopVoice(); rec.start(); btn.textContent='■'; btn.classList.add('recording');
+  recMsg(T('Parlez maintenant… touchez ■ pour arrêter.','Spreek nu… tik op ■ om te stoppen.'));
+  rec._t=setTimeout(()=>{ if(rec && rec.state==='recording') rec.stop(); }, 6000);
 }
 
 /* ---------------- wake lock ---------------- */
